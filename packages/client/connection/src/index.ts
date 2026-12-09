@@ -74,13 +74,11 @@ const REQUEST_ENVELOPE_HEADROOM_BYTES = 1024 * 1024
 
 /** Host-resource methods that remain loopback-only even for authenticated users. */
 const NATIVE_METHODS = new Set([
-  'agentPreset/read',
-  'agentPreset/copy',
-  'agentPreset/openDocument',
-  'agentPreset/remove',
-  'host/pickDirectory',
-  'host/openPath',
-  'settings/openDocument',
+  'agentPresets/read',
+  'desktopFiles/open',
+  'desktopFiles/applications',
+  'directoryPicker/pick',
+  'settings/openSettingsDocument',
 ])
 
 /** Configuration-plane methods whose remote access is checked against page:settings. */

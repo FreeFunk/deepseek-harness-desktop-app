@@ -181,6 +181,12 @@ const CONFIGURATION_PLANE = new Set([
   'llm/discoverModels',
 ])
 
+/** Native methods the connection restricts to loopback requests. */
+const NATIVE_PLANE = new Set([
+  'desktopFiles/open',
+  'settings/openSettingsDocument',
+])
+
 describe('connection node half', () => {
   it('reports provider failures on custom RPC routes without writing to a destroyed response', async () => {
     const { ctx, connection, routes, dispose } = await mounted()
@@ -369,7 +375,7 @@ describe('connection node half', () => {
   it('declares browser recovery timing as a synced field and injects nothing into served pages', async () => {
     expect(Config({ recovery: { generationReadyTimeoutMs: 25_000 } }).recovery?.get()).toEqual({
       backoffBaseMs: 500, backoffFactor: 2, backoffMaxMs: 10_000,
-      generationReadyWarnMs: 3_000, generationReadyTimeoutMs: 25_000,
+      generationReadyWarnMs: 3_000, generationReadyTimeoutMs: 25_000, followBrowserNetwork: true,
     })
     const { ctx, dispose } = await mounted(Config({ recovery: { generationReadyTimeoutMs: 25_000 } }))
     try {
@@ -458,7 +464,7 @@ describe('connection node half', () => {
   it('requires the same browser session for every method on every trusted authority', async () => {
     const { ctx, routes, dispose } = await mounted({ trustedHosts: ['harness.example'] })
     const methods = [
-      'session/openWorkspacePath',
+      'desktopFiles/open',
       'llm/discoverModels', 'skills/list', 'agentPresets/list',
     ]
     for (const method of methods) {
@@ -477,7 +483,7 @@ describe('connection node half', () => {
       // Configuration-plane methods additionally require an auth session with
       // page:settings (or a loopback host); a non-loopback host carrying only
       // the browser cookie is denied for them.
-      const expected = CONFIGURATION_PLANE.has(method) ? 403 : 404
+      const expected = CONFIGURATION_PLANE.has(method) || NATIVE_PLANE.has(method) ? 403 : 404
       expect([method, allowed.state.status]).toEqual([method, expected])
     }
 
@@ -1051,10 +1057,10 @@ describe('connection node half over a real HTTP server', () => {
     try {
       const methods = [
         'settings/openSettingsDocument',
-        'session/openWorkspacePath',
+        'desktopFiles/open',
         'llm/discoverModels', 'skills/list',
         'agentPresets/list',
-        'llm/listProviders', 'session/modelCatalog',
+        'llm/listProviders', 'models/catalog',
       ]
       for (const method of methods) {
         expect([method, await call(port, method, 'localhost')]).toEqual([method, 401])
@@ -1064,7 +1070,7 @@ describe('connection node half over a real HTTP server', () => {
 
       const declaredCookie = await browserCookie(ctx, 'harness.example')
       for (const method of methods) {
-        const expected = CONFIGURATION_PLANE.has(method) ? 403 : 404
+        const expected = CONFIGURATION_PLANE.has(method) || NATIVE_PLANE.has(method) ? 403 : 404
         expect([method, await call(port, method, 'harness.example', declaredCookie)])
           .toEqual([method, expected])
       }
